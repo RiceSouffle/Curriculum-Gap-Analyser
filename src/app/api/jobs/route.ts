@@ -1,19 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchJobs } from "@/lib/jobs";
-import { hasRapidApiKey, searchDemoJobs } from "@/lib/demo";
+import { searchDemoJobs } from "@/lib/demo";
+import { citySuggestions, jobSource, searchUSJobs } from "@/lib/thejobsapi";
+
+export async function GET() {
+  try {
+    const source = jobSource();
+    return NextResponse.json({ source, cities: await citySuggestions(source) });
+  } catch {
+    return NextResponse.json({ error: "Job suggestions unavailable." }, { status: 503 });
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { query, location } = body;
 
-    if (!query) {
+    if (typeof query !== "string" || !query.trim()) {
       return NextResponse.json({ error: "Search query is required" }, { status: 400 });
     }
 
-    // Live job data when a RapidAPI key is configured; otherwise fall back to the
-    // bundled demo corpus so the app is fully usable with zero keys.
-    if (hasRapidApiKey()) {
+    if (location != null && typeof location !== "string") {
+      return NextResponse.json({ error: "Invalid location" }, { status: 400 });
+    }
+
+    const source = jobSource();
+    if (source === "thejobsapi" || source === "thejobsapi-sample") {
+      const jobs = await searchUSJobs(query, location || "");
+      return NextResponse.json({ jobs, count: jobs.length, source });
+    }
+
+    if (source === "jsearch") {
       const jobs = await searchJobs({ query, location: location || "", numPages: 1 });
       return NextResponse.json({ jobs, count: jobs.length, source: "jsearch" });
     }

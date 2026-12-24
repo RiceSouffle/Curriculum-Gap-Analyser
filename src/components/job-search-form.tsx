@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Search, Loader2, Briefcase, ArrowLeft, ArrowRight, MapPin, FlaskConical } from "lucide-react";
-import { JobPosting } from "@/types";
+import type { AnalysisMeta, JobPosting } from "@/types";
 
 interface JobSearchFormProps {
   onResults: (jobs: JobPosting[]) => void;
@@ -30,7 +30,24 @@ export function JobSearchForm({
   const [error, setError] = useState<string | null>(null);
   // Seed from any previously fetched jobs so a bounced-back analysis keeps the list.
   const [jobs, setJobs] = useState<JobPosting[]>(initialJobs);
-  const [source, setSource] = useState<"jsearch" | "demo">("demo");
+  const [source, setSource] = useState<AnalysisMeta["jobSource"]>("demo");
+  const [cities, setCities] = useState<string[]>([]);
+  const sample = source === "thejobsapi-sample";
+  const usOnly = sample || source === "thejobsapi";
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/jobs", { signal: controller.signal })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data) {
+          setSource(data.source);
+          setCities(data.cities);
+        }
+      })
+      .catch(() => {}); // Suggestions are optional. Manual entry still works.
+    return () => controller.abort();
+  }, []);
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -49,8 +66,12 @@ export function JobSearchForm({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setJobs(data.jobs);
-      setSource(data.source === "jsearch" ? "jsearch" : "demo");
+      setSource(data.source);
       if (data.jobs.length === 0) {
+        if (data.source === "thejobsapi-sample" || data.source === "thejobsapi") {
+          setError("No US matches. Try a shorter title or leave the city blank.");
+          return;
+        }
         setError("No jobs found. Try broader keywords (e.g. \"Software Developer\") or leave location empty for global results.");
       }
     } catch (err) {
@@ -94,20 +115,30 @@ export function JobSearchForm({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="location" className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Location (optional)
+                  {usOnly ? "US city or Remote (optional)" : "Location (optional)"}
                 </Label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="location"
+                    list={cities.length ? "job-cities" : undefined}
                     placeholder='e.g. "New York", "Remote"'
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className="pl-10 rounded-xl h-11 bg-muted/30 border-border/50 focus:border-primary/50"
                   />
+                  <datalist id="job-cities">
+                    {cities.map(city => <option key={city} value={city} />)}
+                  </datalist>
                 </div>
               </div>
             </div>
+            {usOnly && (
+              <p className="text-sm text-muted-foreground">
+                {sample ? "The Jobs API · Free US sample, refreshed daily. Try a broad title like Engineer."
+                  : "The Jobs API · Live US listings"}
+              </p>
+            )}
             <div className="flex gap-3">
               <Button type="button" variant="outline" onClick={onBack} className="rounded-xl gap-2">
                 <ArrowLeft className="h-4 w-4" />
@@ -139,7 +170,7 @@ export function JobSearchForm({
                 <div>
                   <div className="flex items-center gap-2">
                     <p className="font-semibold">Found {jobs.length} job postings</p>
-                    {source === "demo" && (
+                    {(source === "demo" || sample) && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium">
                         <FlaskConical className="h-2.5 w-2.5" />
                         Sample data
@@ -147,7 +178,7 @@ export function JobSearchForm({
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {source === "demo"
+                    {usOnly ? "The Jobs API" : source === "demo"
                       ? "Bundled corpus — add a RapidAPI key for live listings"
                       : "Live from LinkedIn, Indeed, Glassdoor & more"}
                   </p>

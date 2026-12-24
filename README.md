@@ -71,7 +71,7 @@ This split is the whole point: **use AI for the fuzzy problem (reading intent ou
 | Framework | [Next.js 16](https://nextjs.org/) (App Router) + React 19 |
 | Styling | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
 | AI | [Anthropic API](https://docs.anthropic.com/) — structured tool use for skill extraction |
-| Job Data | [JSearch](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch) via RapidAPI (optional) |
+| Job Data | [JSearch](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch) via RapidAPI or The [Jobs API](https://thejobsapi.com/) (optional) |
 | Charts | [Recharts](https://recharts.org/) |
 | File Parsing | pdf-parse, mammoth, csv-parse |
 | Tests | [Vitest](https://vitest.dev/) |
@@ -110,6 +110,15 @@ cp .env.example .env.local
 
 The results dashboard always labels which mode produced it, so sample data is never passed off as live.
 
+### Optional US job search
+
+Set one of these modes in `.env.local` and restart the server. Leave `THEJOBSAPI_MODE` blank to keep the existing JSearch or offline behavior.
+
+- **Try with free sample jobs** (`THEJOBSAPI_MODE=sample`). No account or key needed. The server caches the shared [500 US postings](https://api.thejobsapi.com/v1/demo/jobs?limit=3) until the daily refresh at midnight UTC. Try a broad title such as `Engineer`. A specific role may have no matches in this sample.
+- **Connect your account** (`THEJOBSAPI_MODE=live`). Set `THEJOBSAPI_KEY` on the server. Each search requests up to ten US postings with descriptions and counts against the account's limits. Use this mode only on a trusted instance.
+
+Enter a US city such as `Portland, OR`, type `Remote`, or leave location blank. Suggestions come from the sample or a short local list in live mode. Typing uses no credits. Only postings with descriptions enter the analysis. An empty search never switches sources.
+
 ### Test
 
 ```bash
@@ -128,7 +137,7 @@ src/
 │   ├── page.tsx                  # 4-step wizard (input → search → analyze → results)
 │   └── api/
 │       ├── parse/route.ts        # extract text from uploaded files
-│       ├── jobs/route.ts         # live JSearch, or bundled corpus fallback
+│       ├── jobs/route.ts         # job search and city suggestions
 │       ├── analyze/route.ts      # run the hybrid analysis pipeline
 │       └── samples/route.ts      # sample curricula for the "try a sample" flow
 ├── components/
@@ -149,6 +158,7 @@ src/
 │   ├── analysis.ts               # orchestrator: choose extractor, stamp provenance
 │   ├── report.ts                 # Markdown report generator
 │   ├── jobs.ts                   # JSearch client + country detection
+│   ├── thejobsapi.ts             # optional US sample and account searches
 │   ├── parser.ts                 # PDF / DOCX / CSV / TXT extraction
 │   └── demo/index.ts             # bundled corpus loader + demo job search
 └── data/

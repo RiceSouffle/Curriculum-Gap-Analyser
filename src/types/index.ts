@@ -39,7 +39,7 @@ export interface SkillEvidence {
 export interface AnalysisMeta {
   mode: "live" | "demo";
   extractor: "llm" | "deterministic";
-  jobSource: "jsearch" | "demo";
+  jobSource: "jsearch" | "demo" | "thejobsapi" | "thejobsapi-sample";
 }
 
 export interface AnalysisResult {

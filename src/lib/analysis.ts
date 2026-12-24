@@ -1,7 +1,8 @@
 import { AnalysisResult, JobPosting, Skill } from "@/types";
 import { analyze } from "@/lib/skills/engine";
 import { extractCurriculumSkillsLLM } from "@/lib/skills/llm-extract";
-import { hasAnthropicKey, hasRapidApiKey } from "@/lib/demo";
+import { hasAnthropicKey } from "@/lib/demo";
+import { jobSource as getJobSource } from "@/lib/thejobsapi";
 
 export interface AnalyzeGapOptions {
   curriculumText: string;
@@ -43,17 +44,14 @@ export async function analyzeGap(
     }
   }
 
-  // Derive the job source from server-side key presence rather than trusting the
-  // client-supplied value — a keyless deployment can never legitimately serve "live"
-  // data, so demo data can't be relabeled as live by a crafted request.
-  const jobSource: "jsearch" | "demo" = hasRapidApiKey() ? "jsearch" : "demo";
+  const jobSource = getJobSource();
 
   return analyze({
     curriculumText,
     curriculumSkills,
     jobPostings,
     meta: {
-      mode: jobSource === "jsearch" ? "live" : "demo",
+      mode: jobSource === "jsearch" || jobSource === "thejobsapi" ? "live" : "demo",
       extractor,
       jobSource,
     },
